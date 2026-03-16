@@ -1,0 +1,63 @@
+# CLAB DSA ACTIVITY CONFIGURATION
+# Version 1.1 (Multi-file Support)
+# -------------------------------------------------------------------------
+
+version: "1.1"
+type: "dsa"
+
+# -------------------------------------------------------------------------
+# 1. LANGUAGE SELECTION
+target_language: "cpp"
+
+# -------------------------------------------------------------------------
+# 2. LANGUAGE DEFINITIONS
+languages:
+  c:
+    compiler: "gcc"
+    build_flags: "-std=c11 -O2 -Wall -Wextra -Werror"
+    binary_name: "app.out"
+    
+    # ---------------------------------------------------------------------
+    # SOURCES: List of files to pass to the compiler.
+    # The runner will compile ALL files in this list together.
+    # Example command: gcc main.c utils.c -o app.out
+    # ---------------------------------------------------------------------
+    sources: 
+      - "main.c"
+      # - "linked_list.c"
+      # - "utils.c"
+
+  cpp:
+    compiler: "g++"
+    build_flags: "-std=c++17 -O2 -Wall -Wextra"
+    binary_name: "app.out"
+    
+    # Support for multi-file compilation
+    sources:
+      - "main.cpp"
+      # - "graph_impl.cpp" 
+      # Note: .h files are included via #include in the code, 
+      # they don't need to be listed here unless your compiler requires it.
+
+  python:
+    interpreter: "python3"
+    build_flags: "" 
+    
+    # Python is interpreted, so we just need the single entry point.
+    # Other files are imported via standard Python import mechanisms
+    # from the same directory.
+    entry_file: "main.py"
+
+# -------------------------------------------------------------------------
+# 3. GRADING & EXECUTION RULES
+grading:
+  execution:
+    timeout_seconds: 2.0
+    memory_limit_mb: 512
+
+  comparison:
+    ignore_trailing_whitespace: true
+    ignore_all_whitespace: false
+    case_sensitive: true
+    numeric_tolerance: 0.0
+    output_delimiter: "\n"
