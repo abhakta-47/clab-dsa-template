@@ -1,63 +1,100 @@
-# CLAB DSA ACTIVITY CONFIGURATION
-# Version 1.1 (Multi-file Support)
-# -------------------------------------------------------------------------
+# ==============================================================================
+# CLAB DSA ACTIVITY CONFIGURATION - UNIVERSAL GRADER
+# Version 2.0 (Legacy Evalpro Morphing Support)
+# ==============================================================================
+# This configuration dictates how the Universal Grader compiles, executes, 
+# and compares student submissions against the golden solutions.
+#
+# FOLDER ROUTING ARCHITECTURE (For the Morpher/Packager):
+# - clientEvalScripts/tests/ : Contains ONLY visible test cases (e.g., 1.in, 1.out)
+# - serverEvalScripts/tests/ : Contains ALL test cases (visible + hidden) for the final grade.
+# ==============================================================================
 
-version: "1.1"
+version: "2.0"
 type: "dsa"
 
-# -------------------------------------------------------------------------
-# 1. LANGUAGE SELECTION
+# ------------------------------------------------------------------------------
+# 1. TARGET SELECTION
+# Specifies the language the student is expected to submit in.
+# ------------------------------------------------------------------------------
 target_language: "cpp"
 
-# -------------------------------------------------------------------------
-# 2. LANGUAGE DEFINITIONS
+# ------------------------------------------------------------------------------
+# 2. LANGUAGE CONFIGURATIONS
+# Defines exactly how each supported language should be built and executed.
+# ------------------------------------------------------------------------------
 languages:
   c:
     compiler: "gcc"
+    # build_flags apply to the COMPILATION phase (not runtime).
     build_flags: "-std=c11 -O2 -Wall -Wextra -Werror"
     binary_name: "app.out"
     
-    # ---------------------------------------------------------------------
-    # SOURCES: List of files to pass to the compiler.
-    # The runner will compile ALL files in this list together.
-    # Example command: gcc main.c utils.c -o app.out
-    # ---------------------------------------------------------------------
+    # sources: A list of files to pass to the compiler. 
+    # All files listed here will be bundled into a single binary.
     sources: 
       - "main.c"
-      # - "linked_list.c"
       # - "utils.c"
 
   cpp:
     compiler: "g++"
     build_flags: "-std=c++17 -O2 -Wall -Wextra"
     binary_name: "app.out"
-    
-    # Support for multi-file compilation
     sources:
       - "main.cpp"
-      # - "graph_impl.cpp" 
-      # Note: .h files are included via #include in the code, 
-      # they don't need to be listed here unless your compiler requires it.
 
   python:
     interpreter: "python3"
     build_flags: "" 
-    
-    # Python is interpreted, so we just need the single entry point.
-    # Other files are imported via standard Python import mechanisms
-    # from the same directory.
+    # Because Python is interpreted, it uses an 'entry_file' instead of 'sources'.
+    # Other files are imported organically via standard Python syntax.
     entry_file: "main.py"
 
-# -------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # 3. GRADING & EXECUTION RULES
+# Limits and safety nets for running untrusted student code.
+# ------------------------------------------------------------------------------
 grading:
   execution:
     timeout_seconds: 2.0
     memory_limit_mb: 512
+    
+    # COMMAND LINE ARGUMENTS (Runtime):
+    # If set to true, the runner will look for a `.args` file alongside 
+    # the `.in` and `.out` files in the tests/ directory.
+    # Example: If testing `1.in`, the runner will read `1.args` and execute:
+    # ./app.out $(cat 1.args) < 1.in
+    uses_command_line_args: true
 
+  # ----------------------------------------------------------------------------
+  # 4. COMPARISON ENGINE (STRICTNESS)
+  # Defines how the student's stdout is compared against the golden .out file.
+  # ----------------------------------------------------------------------------
   comparison:
+    
+    # Text & Spacing
     ignore_trailing_whitespace: true
     ignore_all_whitespace: false
     case_sensitive: true
+    
+    # Float Tolerance: (e.g., 0.01 means student answer can be off by 1%)
     numeric_tolerance: 0.0
-    output_delimiter: "\n"
+    
+    # --------------------------------------------------------------------------
+    # EVALPRO LEGACY MORPHING FLAGS
+    # --------------------------------------------------------------------------
+    
+    # If true, the grader strips all alphabetic characters and symbols from 
+    # both the expected and actual output, comparing ONLY extracted numbers.
+    compare_only_numbers: false
+    
+    # If true, the output must match the exact line-by-line sequence.
+    # If false, the grader will sort the extracted tokens before comparing 
+    # (useful for questions like "Print the factors of N in any order").
+    enforce_output_order: true
+    
+    # An array of characters used to split the output into tokens before comparing.
+    # To split by newlines, spaces, and commas, use: ["\n", " ", ","]
+    allowed_delimiters: 
+      - "\n"
+      - " "
