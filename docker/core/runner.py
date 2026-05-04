@@ -6,6 +6,7 @@ import subprocess
 import resource
 import json
 import signal
+import shlex
 
 # Import our modules
 from drivers import get_driver
@@ -106,6 +107,18 @@ def main():
 
         # Execute Code
         cmd = driver.get_run_command()
+
+        # --- NEW: Command Line Arguments Support ---
+        if grading_rules["execution"].get("uses_command_line_args", False):
+            args_file = in_file.replace(".in", ".args")
+            if os.path.exists(args_file):
+                with open(args_file, "r") as f:
+                    args_text = f.read().strip()
+                    if args_text:
+                        # shlex.split safely parses space-separated args, respecting quotes
+                        cmd.extend(shlex.split(args_text))
+        # -----------------------------------------
+
         timeout = grading_rules["execution"]["timeout_seconds"]
         memory_limit = grading_rules["execution"]["memory_limit_mb"]
 

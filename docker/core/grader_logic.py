@@ -1,40 +1,79 @@
 import difflib
 import html
+import re
+import math
 
 
 def compare_output(expected, actual, rules):
     """
-    Compares two strings based on the rules dictionary.
-
-    :param expected: The golden output string
-    :param actual: The student's output string
-    :param rules: The 'grading.comparison' dict from yaml
-    :return: Boolean (Pass/Fail)
+    Compares two strings based on the V2 rules dictionary.
     """
+    # 1. Delimiter Splitting
+    # Fallback to output_delimiter if allowed_delimiters isn't present
+    delimiters = rules.get("allowed_delimiters", [rules.get("output_delimiter", "\n")])
+    if not delimiters:
+        delimiters = ["\n"]
 
-    # 1. Whitespace Normalization
-    if rules.get("ignore_trailing_whitespace", True):
-        expected = expected.strip()
-        actual = actual.strip()
+    regex_pattern = "|".join(map(re.escape, delimiters))
 
-    if rules.get("ignore_all_whitespace", False):
-        expected = "".join(expected.split())
-        actual = "".join(actual.split())
+    # Split and filter out empty strings
+    exp_tokens = [t for t in re.split(regex_pattern, expected) if t.strip() != ""]
+    act_tokens = [t for t in re.split(regex_pattern, actual) if t.strip() != ""]
 
-    # 2. Case Sensitivity
-    if not rules.get("case_sensitive", True):
-        expected = expected.lower()
-        actual = actual.lower()
+    # 2. Number Extraction (compare_only_numbers)
+    if rules.get("compare_only_numbers", False):
 
-    # 3. Delimiter Splitting (Optional)
-    delimiter = rules.get("output_delimiter", "\n")
-    if delimiter != "\n":
-        expected_tokens = expected.split(delimiter)
-        actual_tokens = actual.split(delimiter)
-        return expected_tokens == actual_tokens
+        def extract_numbers(tokens):
+            nums = []
+            for t in tokens:
+                # Find all float/int patterns inside the token
+                found = re.findall(r"-?\d+\.?\d*", t)
+                nums.extend([float(x) for x in found])
+            return nums
 
-    # 4. Final Comparison
-    return expected == actual
+        exp_tokens = extract_numbers(exp_tokens)
+        act_tokens = extract_numbers(act_tokens)
+    else:
+        # Standard Normalization (Whitespace & Case)
+        if rules.get("ignore_trailing_whitespace", True):
+            exp_tokens = [t.strip() for t in exp_tokens]
+            act_tokens = [t.strip() for t in act_tokens]
+        if rules.get("ignore_all_whitespace", False):
+            exp_tokens = ["".join(t.split()) for t in exp_tokens]
+            act_tokens = ["".join(t.split()) for t in act_tokens]
+        if not rules.get("case_sensitive", True):
+            exp_tokens = [t.lower() for t in exp_tokens]
+            act_tokens = [t.lower() for t in act_tokens]
+
+    # 3. Check Token Count
+    if len(exp_tokens) != len(act_tokens):
+        return False
+
+    # 4. Sorting (enforce_output_order)
+    if not rules.get("enforce_output_order", True):
+        exp_tokens.sort()
+        act_tokens.sort()
+
+    # 5. Final Comparison (Float vs String)
+    tolerance = float(rules.get("numeric_tolerance", 0.0))
+    is_numeric_compare = rules.get("compare_only_numbers", False) or tolerance > 0.0
+
+    for e, a in zip(exp_tokens, act_tokens):
+        if is_numeric_compare:
+            try:
+                e_val = float(e)
+                a_val = float(a)
+                if not math.isclose(e_val, a_val, abs_tol=tolerance):
+                    return False
+            except ValueError:
+                # Fallback to strict string if float parsing fails & wasn't strictly 'compare_only_numbers'
+                if e != a:
+                    return False
+        else:
+            if e != a:
+                return False
+
+    return True
 
 
 def generate_html_diff(expected, actual, input_text):
